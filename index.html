@@ -88,8 +88,9 @@ button.link{border:none;background:none;color:var(--green);padding:6px 0;font-si
  main{display:block;padding:0}
  .panel{border:none;padding:0}
  .gwrap{overflow:visible}
- .gwrap>.gen{min-width:0}
+ .gen,.nd{break-inside:avoid}
 }
+@page{size:A4 landscape;margin:10mm}
 </style>
 </head>
 <body>
@@ -337,10 +338,13 @@ $("demo").onclick=function(){
 function msg(t){$("expmsg").textContent=t}
 var inArt=!!(window.claude&&typeof window.claude.use==="function"),DL=null;
 if(inArt){try{window.claude.use("downloads").then(function(d){DL=d}).catch(function(){})}catch(e){}}
+function fitPrint(){var w=document.querySelector(".gwrap");if(!w)return;w.style.zoom="";var nat=0;w.querySelectorAll(".gen").forEach(function(g){nat=Math.max(nat,g.scrollWidth)});if(nat>1040)w.style.zoom=(1040/nat).toFixed(3)}
+window.addEventListener("beforeprint",fitPrint);
+window.addEventListener("afterprint",function(){var w=document.querySelector(".gwrap");if(w)w.style.zoom=""});
 function exportHtml(){
   var css=document.querySelector("style").textContent;
   var body='<div class="x"><h1>Sơ đồ thừa kế</h1><p style="color:var(--mute)">'+esc(S.name||"Người để lại di sản")+' · '+assetTxt()+'</p>'+$("out").innerHTML+'<p class="noprint"><button onclick="window.print()">In sơ đồ</button></p></div>';
-  return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sơ đồ thừa kế</title><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lora:wght@600;700&display=swap" rel="stylesheet"><style>'+css+'.x{max-width:1100px;margin:auto;padding:20px}</style></head><body>'+body+'</body></html>';
+  return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sơ đồ thừa kế</title><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lora:wght@600;700&display=swap" rel="stylesheet"><style>'+css+'.x{max-width:1100px;margin:auto;padding:20px}</style></head><body>'+body+'<script>var fitPrint='+fitPrint.toString()+';window.addEventListener("beforeprint",fitPrint);window.addEventListener("afterprint",function(){var w=document.querySelector(".gwrap");if(w)w.style.zoom=""});<\/script></body></html>';
 }
 $("print").onclick=function(){
   if(inArt)msg("Để in hoặc lưu PDF, mở menu Export → PDF của trang này. Bản in chỉ gồm sơ đồ. Nếu muốn in bằng nút, hãy tải file sơ đồ về rồi mở file đó và bấm “In sơ đồ”.");
