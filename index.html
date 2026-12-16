@@ -53,11 +53,13 @@ button.link{border:none;background:none;color:var(--green);padding:6px 0;font-si
 .empty{color:var(--mute);padding:10px 0}
 .warn{color:var(--danger);font-size:13px;margin-top:10px}
 .gwrap{overflow-x:auto;padding-bottom:6px}
-.gwrap>.gen{min-width:max-content;margin:0 auto}
+.tw{position:relative;width:max-content;margin:0 auto}
+.lines{position:absolute;left:0;top:0;pointer-events:none;color:var(--ink);overflow:visible;z-index:0}
+.nd{position:relative;z-index:1}
 .gen{display:flex;flex-direction:column;align-items:center}
 .glabel{font-size:12px;color:var(--mute);margin-bottom:6px;text-align:center;max-width:46ch}
 .gitems{display:flex;flex-wrap:nowrap;justify-content:center;align-items:flex-start;gap:10px}
-.vl{width:2px;height:20px;background:var(--line);margin:6px auto}
+.vl{width:2px;height:30px;margin:6px auto}
 .nd{min-width:130px;max-width:190px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel)}
 .nd b{display:block;overflow-wrap:anywhere}
 .nd span{display:block;font-size:12px;color:var(--mute)}
@@ -139,7 +141,7 @@ var RELS={spouse:["Vợ / chồng",1],father:["Cha đẻ",1,"m"],mother:["Mẹ �
 var SUB={desc:["Cháu / chắt thế vị"],hs:["Vợ / chồng của người mất sau"],hc:["Con đẻ của người mất sau"],hca:["Con nuôi của người mất sau"],hf:["Cha của người mất sau",0,"m"],hm:["Mẹ của người mất sau",0,"f"]};
 var KID={child:1,adchild:1,desc:1,hc:1,hca:1};
 var TIERN=["thứ nhất","thứ hai","thứ ba"];
-var S={name:"",dg:"",assets:[{so:"",tb:""}],to:0,people:[],n:1};
+var S={name:"",dg:"",assets:[{so:"",tb:""}],to:0,people:[],n:1},LK=[];
 function $(i){return document.getElementById(i)}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function RD(p){return p.parent?SUB[p.rel]:RELS[p.rel]}
@@ -201,7 +203,7 @@ function nodeHtml(p,res){
   var sh=res.shares[p.id],get=sh>0,st=effSt(p);
   var bd=st==="alive"?'<i class="bd bd-a">Còn sống</i>':st==="refuse"?'<i class="bd bd-a">Còn sống</i><i class="bd bd-r">Từ chối nhận</i>':st==="dead"?'<i class="bd bd-d">Đã mất trước</i>':st==="late"?'<i class="bd bd-l">Mất sau</i>':'<i class="bd bd-r">Không được hưởng</i>';
   var cls=get?"get":(st!=="alive"?"pass":"off");
-  var h='<div class="nd '+cls+'"><b>'+esc(p.name||"(chưa đặt tên)")+'</b><span>'+relLabel(p)+'</span><div class="bds">'+bd+'</div>';
+  var h='<div class="nd '+cls+'" data-n="'+p.id+'"><b>'+esc(p.name||"(chưa đặt tên)")+'</b><span>'+relLabel(p)+(p.parent?'':' · hàng '+RELS[p.rel][1])+'</span><div class="bds">'+bd+'</div>';
   if(get)h+='<em>'+(frac(sh)||pc(sh)+"%")+'</em><small>'+pc(sh)+'%</small>';
   else if(st==="late"){var ds=descShare(p,res);if(ds>0)h+='<em>'+(frac(ds)||pc(ds)+"%")+'</em><small>'+pc(ds)+'% · chuyển cho người thừa kế</small>';else h+='<small>Chưa có người nhận phần này</small>'}
   else if(st==="dead"&&KID[p.rel]&&!kids(p.id).length)h+='<small>'+(p.nokid?'Không có con: không ai hưởng thay':'Chưa có con hưởng thay')+'</small>';
@@ -210,14 +212,16 @@ function nodeHtml(p,res){
 }
 function colHtml(p,res){
   var k=kids(p.id),h='<div class="col">'+nodeHtml(p,res);
+  if(k.length)LK.push({u:[p.id],d:k.map(function(c){return c.id})});
   if(k.length)h+='<div class="vl"></div><div class="kidsrow">'+k.map(function(c){return colHtml(c,res)}).join("")+'</div>';
   return h+'</div>';
 }
 function renderOut(){
+  LK=[];
   var res=compute(),o='',P=S.people.filter(function(p){return !p.parent});
   function by(r){return P.filter(function(p){return r.indexOf(p.rel)>-1&&(!res.tier||RELS[p.rel][1]<=res.tier)})}
   function ns(a){return a.map(function(p){return colHtml(p,res)}).join("")}
-  function gen(label,items){return '<div class="gen"><div class="glabel">'+label+'</div><div class="gitems">'+items+'</div></div>'}
+  function gen(label,items){return '<div class="gen"><div class="gitems">'+items+'</div></div>'}
   var rows=[],g=by(["great"]);
   if(g.length)rows.push(gen("Cụ nội, cụ ngoại (hàng 3)",ns(g)));
   g=by(["grandp","grandm"]);if(g.length)rows.push(gen("Ông bà nội, ngoại (hàng 2)",ns(g)));
@@ -225,12 +229,17 @@ function renderOut(){
   if(pa.length||un.length)rows.push(gen("Cha mẹ (hàng 1)"+(un.length?" · bác, chú, cậu, cô, dì (hàng 3)":""),ns(pa)+(pa.length&&un.length?'<div class="sep"></div>':'')+ns(un)));
   var sb=by(["sib"]),sp=by(["spouse"]);
   var who=S.dg==="m"?" (ông)":S.dg==="f"?" (bà)":"";
-  var root='<div class="nd root"><b>'+esc(S.name||"Người để lại di sản")+'</b><span>Người để lại di sản'+who+'</span><div class="bds"><i class="bd bd-d">Đã mất</i></div><small>'+assetTxt()+'</small></div>';
+  var root='<div class="nd root" data-n="r"><b>'+esc(S.name||"Người để lại di sản")+'</b><span>Người để lại di sản'+who+'</span><div class="bds"><i class="bd bd-d">Đã mất</i></div><small>'+assetTxt()+'</small></div>';
   var mid=ns(sb)+(sb.length?'<div class="sep"></div>':'')+root+sp.map(function(p){return '<div class="ml"></div>'+colHtml(p,res)}).join("");
   rows.push(gen("Người để lại di sản"+(sp.length?" · vợ, chồng (hàng 1)":"")+(sb.length?" · anh chị em (hàng 2)":""),mid));
   var ch=by(["child","adchild"]);
+  (function(){function I(a){return a.map(function(p){return p.id})}
+    var lin=[by(["great"]),by(["grandp","grandm"]),by(["father","mother","adfather","admother"])].filter(function(a){return a.length});
+    lin.forEach(function(a,i){LK.push({u:I(a),d:i+1<lin.length?I(lin[i+1]):["r"].concat(I(sb))})});
+    if(ch.length)LK.push({u:["r"].concat(I(sp)),d:I(ch)});
+  })();
   rows.push(gen("Con (hàng 1)",ch.length?ns(ch):'<span class="empty">Chưa có con</span>'));
-  o='<div class="legend"><span class="bd bd-a">Còn sống</span><span class="bd bd-d">Đã mất trước</span><span class="bd bd-l">Mất sau</span><span class="bd bd-r">Từ chối / không được hưởng</span></div><div class="gwrap">'+rows.join('<div class="vl"></div>')+'</div>';
+  o='<div class="legend"><span class="bd bd-a">Còn sống</span><span class="bd bd-d">Đã mất trước</span><span class="bd bd-l">Mất sau</span><span class="bd bd-r">Từ chối / không được hưởng</span></div><div class="gwrap"><div class="tw" data-links=\''+JSON.stringify(LK)+'\'>'+rows.join('<div class="vl"></div>')+'</div></div>';
   if(!S.people.length)o+='<div class="empty">Thêm người thân ở bên trái để cây hiện ra. Bạn có thể bấm “Xem ví dụ” để xem cách trang hoạt động.</div>';
   else if(!res.tier)o+='<div class="sum">Chưa có người thừa kế nào còn được hưởng.'+(S.to?' Hãy kiểm tra lại: người được chọn đang ở trạng thái đã mất, từ chối hoặc không được hưởng.':'')+' Nếu thật sự không có ai ở cả ba hàng, di sản thuộc về Nhà nước (Điều 622).</div>';
   else{
@@ -239,6 +248,7 @@ function renderOut(){
   }
   o+='<ul class="note"><li>Chỉ áp dụng cho phần di sản không có di chúc, hoặc di chúc không có hiệu lực / không định đoạt hết (Điều 650).</li><li>Khi có di chúc, vợ hoặc chồng, cha mẹ, con chưa thành niên hoặc con mất khả năng lao động vẫn được hưởng ít nhất 2/3 một suất thừa kế theo pháp luật (Điều 644).</li><li>Người thừa kế chết sau người để lại di sản vẫn có phần của mình. Phần đó chuyển cho người thừa kế hàng thứ nhất của họ (vợ/chồng, cha mẹ, con), mỗi người có thể nhận hoặc từ chối. Cha mẹ của người này có thể chính là người để lại di sản và vợ/chồng của người đó, hãy thêm họ nếu còn sống.</li><li>Từ chối nhận di sản phải lập thành văn bản và thực hiện trong thời hạn thừa kế; không được dùng để trốn tránh nghĩa vụ tài sản (Điều 620). Khi những người cùng hàng từ chối hết, hàng sau mới được hưởng (Điều 651).</li><li>Thế vị chỉ áp dụng cho con cháu của người con đã mất trước hoặc cùng lúc với người để lại di sản (Điều 652). Người bị truất quyền hưởng theo Điều 621 không được hưởng.</li><li>Đây là công cụ tham khảo, không thay thế tư vấn của luật sư hoặc văn phòng công chứng.</li></ul>';
   $("out").innerHTML=o;
+  drawLines();
 }
 function sel(f,opts,val,dis){return'<select data-f="'+f+'"'+(dis?" disabled":"")+'>'+opts.map(function(o){return'<option value="'+o[0]+'"'+(o[0]===val?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select>'}
 function rowHtml(p){
@@ -338,13 +348,39 @@ $("demo").onclick=function(){
 function msg(t){$("expmsg").textContent=t}
 var inArt=!!(window.claude&&typeof window.claude.use==="function"),DL=null;
 if(inArt){try{window.claude.use("downloads").then(function(d){DL=d}).catch(function(){})}catch(e){}}
-function fitPrint(){var w=document.querySelector(".gwrap");if(!w)return;w.style.zoom="";var nat=0;w.querySelectorAll(".gen").forEach(function(g){nat=Math.max(nat,g.scrollWidth)});if(nat>1040)w.style.zoom=(1040/nat).toFixed(3)}
+function drawLines(){
+  var tw=document.querySelector('.tw');if(!tw)return;
+  var o=tw.querySelector('svg.lines');if(o)o.remove();
+  var L=[];try{L=JSON.parse(tw.getAttribute('data-links')||'[]')}catch(e){}
+  var tb=tw.getBoundingClientRect(),d='';
+  function R(id){var e=tw.querySelector('[data-n="'+id+'"]');if(!e)return null;var r=e.getBoundingClientRect();return{t:r.top-tb.top,b:r.bottom-tb.top,c:(r.left+r.right)/2-tb.left}}
+  function mx(a){return Math.max.apply(null,a)}
+  function mn(a){return Math.min.apply(null,a)}
+  L.forEach(function(g){
+    var U=g.u.map(R).filter(Boolean),D=g.d.map(R).filter(Boolean);
+    if(!U.length||!D.length)return;
+    var yu=mx(U.map(function(x){return x.b})),yd=mn(D.map(function(x){return x.t}));
+    if(yd-yu<8)return;
+    var yj=yu+(yd-yu)*0.35,yb=yu+(yd-yu)*0.7,cx;
+    if(U.length>1){U.forEach(function(x){d+='M'+x.c+' '+x.b+'V'+yj});var xs=U.map(function(x){return x.c}),a=mn(xs),b=mx(xs);d+='M'+a+' '+yj+'H'+b;cx=(a+b)/2;d+='M'+cx+' '+yj+'V'+yb}
+    else{cx=U[0].c;d+='M'+cx+' '+U[0].b+'V'+yb}
+    var dx=D.map(function(x){return x.c}).concat([cx]);
+    d+='M'+mn(dx)+' '+yb+'H'+mx(dx);
+    D.forEach(function(x){d+='M'+x.c+' '+yb+'V'+x.t});
+  });
+  var N='http://www.w3.org/2000/svg',s=document.createElementNS(N,'svg'),p=document.createElementNS(N,'path');
+  s.setAttribute('class','lines');s.setAttribute('width',tw.scrollWidth);s.setAttribute('height',tw.scrollHeight);
+  p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.6');
+  s.appendChild(p);tw.appendChild(s);
+}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){drawLines()});
+function fitPrint(){var w=document.querySelector(".gwrap");if(!w)return;w.style.zoom="";var t=w.querySelector(".tw");if(!t)return;var nw=t.scrollWidth,nh=t.scrollHeight,z=Math.min(1,1040/nw),zh=640/nh;if(zh<z&&zh>=0.6)z=zh;if(z<1)w.style.zoom=z.toFixed(3)}
 window.addEventListener("beforeprint",fitPrint);
 window.addEventListener("afterprint",function(){var w=document.querySelector(".gwrap");if(w)w.style.zoom=""});
 function exportHtml(){
   var css=document.querySelector("style").textContent;
   var body='<div class="x"><h1>Sơ đồ thừa kế</h1><p style="color:var(--mute)">'+esc(S.name||"Người để lại di sản")+' · '+assetTxt()+'</p>'+$("out").innerHTML+'<p class="noprint"><button onclick="window.print()">In sơ đồ</button></p></div>';
-  return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sơ đồ thừa kế</title><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lora:wght@600;700&display=swap" rel="stylesheet"><style>'+css+'.x{max-width:1100px;margin:auto;padding:20px}</style></head><body>'+body+'<script>var fitPrint='+fitPrint.toString()+';window.addEventListener("beforeprint",fitPrint);window.addEventListener("afterprint",function(){var w=document.querySelector(".gwrap");if(w)w.style.zoom=""});<\/script></body></html>';
+  return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sơ đồ thừa kế</title><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lora:wght@600;700&display=swap" rel="stylesheet"><style>'+css+'.x{max-width:1100px;margin:auto;padding:20px}</style></head><body>'+body+'<script>var drawLines='+drawLines.toString()+';window.addEventListener("load",function(){drawLines()});var fitPrint='+fitPrint.toString()+';window.addEventListener("beforeprint",fitPrint);window.addEventListener("afterprint",function(){var w=document.querySelector(".gwrap");if(w)w.style.zoom=""});<\/script></body></html>';
 }
 $("print").onclick=function(){
   if(inArt)msg("Để in hoặc lưu PDF, mở menu Export → PDF của trang này. Bản in chỉ gồm sơ đồ. Nếu muốn in bằng nút, hãy tải file sơ đồ về rồi mở file đó và bấm “In sơ đồ”.");
